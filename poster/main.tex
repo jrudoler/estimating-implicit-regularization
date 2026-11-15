@@ -51,7 +51,7 @@
 {\bodyfont
 \textbf{Motivation.} Explicit regularization adds penalties to the training objective, steering learning toward solutions such as smaller weights to reduce overfitting and improve generalization. Early stopping, minibatching, and dropout also bias which solutions are learned, but their effects are harder to characterize~\cite{bartlettDeepLearningStatistical2021a,smithOriginImplicitRegularization2021}.\\[0.6cm]
 \textbf{The gap.} Theory explains some implicit effects, mostly in simplified settings~\cite{soudryImplicitBiasGradient2018,aroraImplicitRegularizationDeep2019}. How can we test these predictions and study networks beyond analytical reach?\\[0.6cm]
-\textbf{Work backwards.} Rather than choosing a penalty and learning weights, observe the weights or training dynamics and infer a penalty that explains them. We choose a regularizer family and estimate its parameters by gradient matching---an empirical bridge between theory and practice. \par}}
+\textbf{Work backwards.} Rather than choosing a penalty and learning weights, observe the weights or training dynamics and infer a penalty that explains them. We choose a regularizer family and estimate its parameters by gradient matching. \par}}
 \block{4}{28.3}{42}{\heading{\icon{scan-search}\quad Gradient matching}}
 \block{4}{31.2}{42}{{\bodyfont
 Training minimizes empirical risk (ERM). We model the learned weights as a regularized ERM (RERM) solution, choosing a family $\mathcal R(\theta,D;\Lambda)$ and estimating its parameters $\Lambda$:
