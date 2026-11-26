@@ -1,5 +1,6 @@
 # External data downloads (MNIST lives under data/raw/MNIST via the workflow).
 data/raw/MNIST/
+data/raw/cifar-10-batches-py/
 wandb/
 inductive-bias/
 
@@ -28,6 +29,10 @@ artifacts/
 docs/
 notebooks/
 archive/
+
+# Local build/audit products and author-session review transcript.
+output/
+review_materials/openreview-10136-reviews-discussion-2026-11-03.md
 
 # Snakemake state
 .snakemake/
