@@ -54,6 +54,7 @@ localrules:
     stage_paper_figure,
     stage_preserved_figure,
     plot_method_vis,
+    plot_tweet_inverse,
     plot_barrett_igr_figure2,
     plot_barrett_igr_long_horizon,
     plot_elasticnet_recovery,

@@ -6,6 +6,16 @@
 #   - writes the final PDF to results/figures/
 
 
+rule plot_tweet_inverse:
+    input:
+        script="analysis/plot_tweet_inverse/run.py",
+    output:
+        gif="results/figures/tweet_inverse.gif",
+    shell:
+        "MPLCONFIGDIR=.snakemake/matplotlib .venv/bin/python {input.script:q} "
+        "--output {output.gif:q}"
+
+
 rule plot_elasticnet_recovery:
     input:
         script="analysis/plot_elasticnet_recovery/run.py",
