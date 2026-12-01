@@ -44,7 +44,7 @@ case "${1:?Expected pretrained, ladder, rnn or averaged}" in
         ;;
     residual-candidates)
         export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
-        "$python_bin" research/lm-scaling/residual_candidates.py --seed "${SLURM_ARRAY_TASK_ID:?Submit seeds as array indices}" --device "${LM_DEVICE:-cuda}"
+        "$python_bin" research/lm-scaling/residual_candidates.py --seed "${SLURM_ARRAY_TASK_ID:?Submit seeds as array indices}" --device "${LM_DEVICE:-cuda}" "${@:2}"
         ;;
     residual)
         seed="${SLURM_ARRAY_TASK_ID:?Submit seeds as array indices}"

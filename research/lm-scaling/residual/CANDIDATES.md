@@ -14,3 +14,16 @@ Use the three existing width-64, four-block causal convolutional language-model 
 Fit R = Σ λ_k B_k with one nonnegative coefficient per mechanism, shared across depths. Fit each candidate alone and all four together. Against g, the full plain training-loss gradient, minimize ||g + Σ λ_k ∇B_k||². Record the manuscript's uncentered gradient R², the residual norm and the coefficient vector for all seeds. The 400 ordered minibatches include 614,400 next-byte targets per seed. For the two probe expectations, use one fixed draw per example and per applicable block, regenerated from a deterministic batch seed. Report a diagnostic fitting coefficients on even-indexed minibatches and scoring them on the odd-indexed minibatches with their own probe draws. Those halves share a training corpus and an endpoint.
 
 Use the paired plain-trained endpoint as a control for specificity. At each skip-trained endpoint, retrain the plain network from its paired initialization with the jointly fitted coefficients, using the same examples, Adam settings, update count and probe schedule. Compare weights, predictions and test bits per byte to the skip-trained model and to the clean baseline. A high local fit and an accurate replacement are distinct claims. These are mechanistic hypotheses inspired by classification networks and tested here in a single small byte model.
+
+## Reproducing the pilot
+
+Run from the repository root in the project environment, with the WikiText cache configured as described in the research README. This array uses the same four-CPU configuration as the reference endpoints. Each seed writes coefficients, gradient fits and paired prediction comparisons to `data/generated/lm_scaling/residual/candidates/<seed>.json`.
+
+```bash
+LM_DEVICE=cpu sbatch --array=1-3 --gres=none --cpus-per-task=4 --mem=6G --job-name=lm_skip_candidates research/lm-scaling/run.sbatch residual-candidates
+PYTHONPATH=src uv run pytest -q research/lm-scaling/test_residual_candidates.py
+```
+
+## Follow-up on the proposed mechanisms
+
+The gradient-direction penalty had the largest individual R² in each seed (0.3–4.0%). Before comparing the property values, specify a paired descriptive check of all four proposed mechanisms. Use one 96-target window from each of the 32 existing test articles, starting at the first byte of the scored excerpt. Measure the four penalty values for each native architecture at the common initialization and at its own trained weights. For each seed pair use the same directions, perturbations, windows and readout projections. Use fresh probe seeds disjoint from fitting. A smaller value means smaller branch responses, gains nearer one, more consistent directions, or better shallow predictions respectively. These direct measurements test the premise behind each proposal. Only the earlier skip-removed endpoint calculation tests gradient cancellation.

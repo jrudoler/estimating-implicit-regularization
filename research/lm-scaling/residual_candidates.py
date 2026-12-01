@@ -30,6 +30,12 @@ def candidate_objectives(
     model: ResidualLM, ids: Tensor, batch_index: int
 ) -> tuple[Tensor, tuple[Tensor, ...]]:
     """Evaluate fixed-probe, differentiable penalty values on the plain path."""
+    return objectives(model, ids, batch_index, skip=False)
+
+
+def objectives(
+    model: ResidualLM, ids: Tensor, batch_index: int, *, skip: bool
+) -> tuple[Tensor, tuple[Tensor, ...]]:
     rng = torch.Generator(device=ids.device).manual_seed(851003 + batch_index)
     labels = ids[:, 1:].flatten()
     embedding = model.embedding(ids[:, :-1])
@@ -37,7 +43,7 @@ def candidate_objectives(
     response, gain, shallow = [], [], []
     for depth, block in enumerate(model.blocks, start=1):
         branch = block.transform(h)
-        output = block.norm(branch)
+        output = block.norm(h + branch if skip else branch)
         response.append(0.5 * branch.square().mean())
         v = random_signs(output, rng)
         (transported,) = torch.autograd.grad(output, h, v, create_graph=True)
@@ -51,7 +57,8 @@ def candidate_objectives(
     perturbed = embedding + 0.05 * random_signs(embedding, rng)
     h = perturbed
     for block in model.blocks:
-        h = block.norm(block.transform(h))
+        branch = block.transform(h)
+        h = block.norm(h + branch if skip else branch)
     v = random_signs(logits, rng)
     (first,) = torch.autograd.grad(logits, embedding, v, create_graph=True)
     (second,) = torch.autograd.grad(model.readout(h), perturbed, v, create_graph=True)
@@ -63,6 +70,33 @@ def candidate_objectives(
         torch.stack(shallow).mean(),
     )
     return F.cross_entropy(logits.flatten(0, 1), labels), bases
+
+
+def measure_properties(seed: int, output: Path, device: str) -> None:
+    torch.manual_seed(seed)
+    initial = ResidualLM().to(device)
+    batches = training_batches(training_bytes(), seed, 400, device)
+    test = [
+        torch.tensor(list(excerpt.encode()[:97]), device=device).unsqueeze(0)
+        for _, _, excerpt in examples("test")
+    ]
+    rows = []
+    for skip in (False, True):
+        model = copy.deepcopy(initial)
+        for phase in ("initial", "trained"):
+            if phase == "trained":
+                train_model(model, batches, skip)
+            for article, ids in enumerate(test):
+                _, bases = objectives(model, ids, 50000 + article, skip=skip)
+                rows.append(
+                    dict(
+                        skip=skip,
+                        phase=phase,
+                        article=article,
+                        **{k: v.item() for k, v in zip(NAMES, bases, strict=True)},
+                    )
+                )
+    save(output / "properties" / f"{seed}.json", dict(seed=seed, rows=rows))
 
 
 def score(gradients: Tensor, coefficients: Tensor) -> dict:
@@ -170,7 +204,10 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--output", type=Path, default=ROOT)
+    parser.add_argument("--properties", action="store_true")
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
-    run(**vars(parser.parse_args()))
+    args = parser.parse_args()
+    runner = measure_properties if args.properties else run
+    runner(args.seed, args.output, args.device)
