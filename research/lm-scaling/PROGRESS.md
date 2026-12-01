@@ -47,3 +47,7 @@ For the frozen-model question, spend the next checkpoint budget on matched train
 The intended architecture was a network with residual connections. The LSTM results concern output dropout and remain a separate calibration experiment. The [identity-skip pilot](residual/README.md) now takes priority over the earlier proposed LSTM/Transformer dropout replication.
 
 The residual pilot completed for three seeds. Turning on the identity skips improved test loss at the same update count in all pairs. A nonnegative identity-matching penalty explained less than 0.1% of the held-out gradient change. The [results and interpretation](residual/README.md) distinguish the architectural effect from evidence of a regularizer.
+
+## Correction to the scope of the dropout result
+
+The earlier high R² used the change in gradient with dropout switched on as its observed target. Calling that recovery from an endpoint was incorrect. The [clean endpoint protocol](inverse/README.md) withholds the mechanism from the estimator and tests the fitted penalty by explicit replacement. The residual-network study remains a separate architectural question.
