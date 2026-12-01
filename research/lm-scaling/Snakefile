@@ -1,5 +1,4 @@
 # Run from the parent repository root. This workflow has no manuscript targets.
-import os
 import sys
 
 SCRIPTS = "research/lm-scaling"
@@ -10,7 +9,7 @@ MODELS = ["pythia-1b", "pythia-2.8b", "qwen-0.5b", "qwen-1.5b"]
 rule all:
     input:
         expand(ROOT + "/rnn/{width}-{seed}-{arm}.json", width=[64,192,512], seed=[1,2,3],
-               arm=["clean", "dropout", "explicit"]),
+               arm=["clean", "dropout", "explicit", "averaged"]),
         expand(ROOT + "/pretrained/{model}.json", model=MODELS),
 
 rule train_rnn:

@@ -21,7 +21,7 @@ case "${1:?Expected pretrained or rnn}" in
             fi
         done
         ;;
-    rnn)
+    rnn|averaged)
         if [[ -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then
             widths=(64 192 512)
             width="${widths[$((SLURM_ARRAY_TASK_ID % 3))]}"
@@ -30,7 +30,9 @@ case "${1:?Expected pretrained or rnn}" in
             width="${2:?Expected width}"
             seed="${3:?Expected seed}"
         fi
-        for arm in clean dropout explicit; do
+        arms=(clean dropout explicit)
+        if [[ "$1" == averaged ]]; then arms=(averaged); fi
+        for arm in "${arms[@]}"; do
             f="data/generated/lm_scaling/rnn/$width-$seed-$arm.json"
             if [[ ! -f "$f" ]]; then
                 "$python_bin" research/lm-scaling/rnn.py --width "$width" --seed "$seed" --arm "$arm" --output "$f"

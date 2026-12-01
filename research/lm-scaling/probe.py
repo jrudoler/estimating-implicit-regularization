@@ -1,4 +1,5 @@
 """WikiText article sampling and linear softmax readout diagnostics."""
+
 from __future__ import annotations
 
 import hashlib
@@ -14,7 +15,6 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 
 REVISION = "b08601e04326c79dfdd32d625aee71d232d685c3"
-OUTPUT = Path("data/generated/lm_scaling")
 
 
 def corpus(split: str) -> list[str]:
@@ -25,12 +25,22 @@ def corpus(split: str) -> list[str]:
         directory = Path(cache)
         info = json.loads((directory / "dataset_info.json").read_text())
         sources = info["download_checksums"]
-        if info["config_name"] != "wikitext-2-raw-v1" or not any(REVISION in name for name in sources):
+        if info["config_name"] != "wikitext-2-raw-v1" or not any(
+            REVISION in name for name in sources
+        ):
             raise ValueError("Expected the pinned WikiText-2 raw release")
-        return ipc.open_stream(directory / f"wikitext-{split}.arrow").read_all()["text"].to_pylist()
+        return (
+            ipc.open_stream(directory / f"wikitext-{split}.arrow")
+            .read_all()["text"]
+            .to_pylist()
+        )
     from datasets import load_dataset
 
-    return list(load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", revision=REVISION, split=split)["text"])
+    return list(
+        load_dataset(
+            "Salesforce/wikitext", "wikitext-2-raw-v1", revision=REVISION, split=split
+        )["text"]
+    )
 
 
 def digest(data: bytes) -> str:
@@ -57,7 +67,7 @@ def examples(split: str, count: int = 32) -> list[tuple[int, str, str]]:
     for k in ids[:count]:
         line = rng.choice(articles[k])
         start = rng.randrange(len(line) - 192 + 1)
-        excerpt = line[start:start + 192]
+        excerpt = line[start : start + 192]
         result.append((k, excerpt[:64], excerpt[64:]))
     return result
 
@@ -76,8 +86,14 @@ def fisher(h: Tensor, head: nn.Linear, q: float, logp: Tensor) -> Tensor:
     return (h.square() * var).sum(-1) * (0.5 * q / (1 - q))
 
 
-def finite_gap(h: Tensor, head: nn.Linear, q: float, logp: Tensor,
-               draws: int, generator: torch.Generator) -> Tensor:
+def finite_gap(
+    h: Tensor,
+    head: nn.Linear,
+    q: float,
+    logp: Tensor,
+    draws: int,
+    generator: torch.Generator,
+) -> Tensor:
     """Unbiased estimate of E KL(p_clean || p_noisy) with the linear term removed."""
     p = logp.exp()
     total = torch.zeros_like(h[..., 0])
@@ -88,16 +104,30 @@ def finite_gap(h: Tensor, head: nn.Linear, q: float, logp: Tensor,
     return total / draws
 
 
-def score_readout(h: Tensor, target: Tensor, head: nn.Linear, nbytes: int, q: float,
-                  draws: int, rng: torch.Generator, probe: bool) -> dict[str, int | float]:
+def score_readout(
+    h: Tensor,
+    target: Tensor,
+    head: nn.Linear,
+    nbytes: int,
+    q: float,
+    draws: int,
+    rng: torch.Generator,
+    probe: bool,
+) -> dict[str, int | float]:
     logp = head(h).log_softmax(-1)
     selected = logp.gather(-1, target.unsqueeze(-1)).squeeze(-1)
-    row = dict(nbytes=nbytes, tokens=target.numel(), loss_nats=float(-selected.sum()),
-               correct=int((logp.argmax(-1) == target).sum()))
+    row = dict(
+        nbytes=nbytes,
+        tokens=target.numel(),
+        loss_nats=float(-selected.sum()),
+        correct=int((logp.argmax(-1) == target).sum()),
+    )
     if probe:
-        row.update(gap_nats=float(finite_gap(h, head, q, logp, draws, rng).sum()),
-                   fisher_nats=float(fisher(h, head, q, logp).sum()),
-                   entropy_nats=float(-(logp.exp() * logp).sum()))
+        row.update(
+            gap_nats=float(finite_gap(h, head, q, logp, draws, rng).sum()),
+            fisher_nats=float(fisher(h, head, q, logp).sum()),
+            entropy_nats=float(-(logp.exp() * logp).sum()),
+        )
     return row
 
 
