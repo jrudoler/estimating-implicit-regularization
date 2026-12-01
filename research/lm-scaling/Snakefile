@@ -1,0 +1,33 @@
+# Run from the parent repository root. This workflow has no manuscript targets.
+import os
+import sys
+
+SCRIPTS = "research/lm-scaling"
+ROOT = "data/generated/lm_scaling"
+PYTHON = sys.executable
+MODELS = ["pythia-1b", "pythia-2.8b", "qwen-0.5b", "qwen-1.5b"]
+
+rule all:
+    input:
+        expand(ROOT + "/rnn/{width}-{seed}-{arm}.json", width=[64,192,512], seed=[1,2,3],
+               arm=["clean", "dropout", "explicit"]),
+        expand(ROOT + "/pretrained/{model}.json", model=MODELS),
+
+rule train_rnn:
+    input:
+        script=SCRIPTS + "/rnn.py",
+        common=SCRIPTS + "/probe.py",
+    output:
+        ROOT + "/rnn/{width}-{seed}-{arm}.json",
+    shell:
+        "{PYTHON:q} {input.script:q} --width {wildcards.width:q} --seed {wildcards.seed:q} "
+        "--arm {wildcards.arm:q} --output {output:q}"
+
+rule pretrained:
+    input:
+        script=SCRIPTS + "/pretrained.py",
+        common=SCRIPTS + "/probe.py",
+    output:
+        ROOT + "/pretrained/{model}.json",
+    shell:
+        "{PYTHON:q} {input.script:q} --model {wildcards.model:q} --output {output:q}"
