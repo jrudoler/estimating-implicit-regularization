@@ -126,27 +126,38 @@ def fit(model: ResidualLM, device: str) -> dict[str, float]:
     )
 
 
+def training_batches(raw: bytes, seed: int, steps: int, device: str) -> Tensor:
+    train = torch.tensor(list(raw), dtype=torch.uint8, device=device)
+    rng = torch.Generator().manual_seed(27000 + seed)
+    starts = torch.randint(len(raw) - 96, (steps, 16), generator=rng).to(device)
+    return train[starts[:, :, None] + torch.arange(97, device=device)].long()
+
+
+def train_model(
+    model: ResidualLM, batches: Tensor, skip: bool, coefficient: float = 0.0
+) -> None:
+    opt = torch.optim.Adam(model.parameters(), lr=0.002)
+    for ids in batches:
+        logits, penalty = model(ids[:, :-1], skip, measure_identity=coefficient != 0.0)
+        loss = F.cross_entropy(logits.flatten(0, 1), ids[:, 1:].flatten())
+        if penalty is not None:
+            loss = loss + coefficient * penalty.mean()
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        opt.step()
+
+
 def run(seed: int, steps: int, device: str, output: Path) -> None:
     torch.manual_seed(seed)
     initial = ResidualLM().to(device)
     raw = training_bytes()
-    train = torch.tensor(list(raw), dtype=torch.uint8, device=device)
-    rng = torch.Generator().manual_seed(27000 + seed)
-    starts = torch.randint(len(raw) - 96, (steps, 16), generator=rng).to(device)
-    offsets = torch.arange(97, device=device)
+    batches = training_batches(raw, seed, steps, device)
     test = examples("test")
     arms = {}
     for name, skip in (("plain", False), ("residual", True)):
         model = copy.deepcopy(initial)
-        opt = torch.optim.Adam(model.parameters(), lr=0.002)
         start_bpb = test_bpb(model, skip, test, device)
-        for batch in starts:
-            ids = train[batch[:, None] + offsets].long()
-            logits, _ = model(ids[:, :-1], skip)
-            loss = F.cross_entropy(logits.flatten(0, 1), ids[:, 1:].flatten())
-            opt.zero_grad(set_to_none=True)
-            loss.backward()
-            opt.step()
+        train_model(model, batches, skip)
         arms[name] = dict(
             initial_test_bpb=start_bpb, test_bpb=test_bpb(model, skip, test, device)
         )

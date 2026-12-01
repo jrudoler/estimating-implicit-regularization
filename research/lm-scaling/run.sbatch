@@ -38,6 +38,10 @@ case "${1:?Expected pretrained, ladder, rnn or averaged}" in
             "$python_bin" research/lm-scaling/channels.py --model "$model" --output "$f"
         fi
         ;;
+    residual-endpoint)
+        export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
+        "$python_bin" research/lm-scaling/residual_endpoint.py --seed "${SLURM_ARRAY_TASK_ID:?Submit seeds as array indices}" --device "${LM_DEVICE:-cuda}"
+        ;;
     residual)
         seed="${SLURM_ARRAY_TASK_ID:?Submit seeds as array indices}"
         f="data/generated/lm_scaling/residual/$seed.json"

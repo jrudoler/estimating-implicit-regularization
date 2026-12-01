@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import math
+from collections.abc import Callable
 from pathlib import Path
 from statistics import mean
 
@@ -28,13 +29,15 @@ def write_table(path: Path, rows: list[dict]) -> None:
 
 @torch.no_grad()
 def pred_comparison(
-    target: ByteLM, other: ByteLM, batches: list[tuple[Tensor, int]]
+    target: Callable[[Tensor, int], Tensor],
+    other: Callable[[Tensor, int], Tensor],
+    batches: list[tuple[Tensor, int]],
 ) -> dict:
     target_nll, other_nll, kl, disagree, n = 0.0, 0.0, 0.0, 0, 0
     for ids, offset in batches:
         labels = ids[:, offset + 1 :].reshape(-1)
-        a = target.head(target(ids[:, :-1])[:, offset:]).flatten(0, 1).log_softmax(-1)
-        b = other.head(other(ids[:, :-1])[:, offset:]).flatten(0, 1).log_softmax(-1)
+        a = target(ids, offset).flatten(0, 1).log_softmax(-1)
+        b = other(ids, offset).flatten(0, 1).log_softmax(-1)
         target_nll += F.nll_loss(a, labels, reduction="sum").item()
         other_nll += F.nll_loss(b, labels, reduction="sum").item()
         kl += (a.exp() * (a - b)).sum().item()
@@ -46,6 +49,10 @@ def pred_comparison(
         kl_nats=kl / n,
         disagree=disagree / n,
     )
+
+
+def readout(model: ByteLM) -> Callable[[Tensor, int], Tensor]:
+    return lambda ids, offset: model.head(model(ids[:, :-1])[:, offset:])
 
 
 def run(root: Path, reports: Path, extended: bool) -> None:
@@ -91,7 +98,9 @@ def run(root: Path, reports: Path, extended: bool) -> None:
                 row.update(
                     {
                         f"{label}_{k}": v
-                        for k, v in pred_comparison(target, other, sample).items()
+                        for k, v in pred_comparison(
+                            readout(target), readout(other), sample
+                        ).items()
                     }
                 )
             comparisons.append(row)
