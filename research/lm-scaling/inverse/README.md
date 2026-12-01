@@ -9,3 +9,17 @@ Use the earlier width-64 byte LSTM to correct the dropout example. Fix the empir
 Define B as half the token-average sum of h_j² Var_p(W_kj) over output coordinates. Its scale contains no dropout probability. For actual dropout the second-order reference coefficient is λ = q/(1−q). At each endpoint, project the negative full clean empirical loss gradient onto the gradient of B. Retain the signed and positive-constrained coefficient, the equivalent rate λ/(1+λ) for the constrained fit, both gradient norms and residual R². Use all trainable parameters and accumulate gradients in double precision. A rate estimate near the training setting can coexist with a small fraction of the gradient explained. The expected dropout loss is only approximately clean loss plus λB.
 
 Report all seeds and arms. The no-dropout arm measures the false signal and the explicit arm tests recovery of a known coefficient under the same optimization schedule. For each actual 0.2 endpoint, retrain from the paired initialization using just the **estimated** coefficient on B. Compare clean next-token test loss and agreement with the original model on the same independent 32 WikiText articles, including the clean-training baseline. Realized training-loss windows and changes in the last checkpoints give budget-sensitivity diagnostics. Fixed-budget endpoints need not be stationary.
+
+## Evaluation and reproduction
+
+The primary score is the manuscript's uncentered gradient R² at the endpoint, with a zero regularizer as baseline. Average the full-data gradients first. Compute 1 − ||g + λ̂a||² / ||g||², where g is the clean training-loss gradient and a is the unit-penalty gradient at the same weights. Also report the original and remaining gradient norms, the rate-independent scalar ridge comparator, and R² at every saved checkpoint. For retraining, compare weight distance, predictive disagreement, predictive KL and clean bits per byte against the original dropout model, on both the training data and the fixed test panel. The matched unregularized retraining provides a baseline.
+
+From the repository root, with the pinned WikiText cache and Python environment as described in the parent README:
+
+```bash
+sbatch research/lm-scaling/inverse/train.sbatch
+# After the array finishes
+PYTHONPATH=src uv run python research/lm-scaling/inverse_report.py
+```
+
+A test disables the dropout operation and compares the reported residual norm to direct differentiation of the full clean regularized objective. Checkpoints are stored under data/generated/lm_scaling/inverse; each fit is computed after loading the saved weights into a fresh model.
