@@ -38,3 +38,21 @@ def test_enumerated_dropout_objective_and_gradient() -> None:
         strict=True,
     ):
         torch.testing.assert_close(left, right)
+
+
+def test_protecting_only_informative_coordinate_removes_gap() -> None:
+    from probe import finite_gap
+
+    h = torch.tensor([[1.0, 2.0]], dtype=torch.float64)
+    head = nn.Linear(2, 3, bias=False, dtype=torch.float64)
+    with torch.no_grad():
+        head.weight.copy_(torch.tensor([[1, 7], [3, 7], [-1, 7]], dtype=torch.float64))
+    logp = head(h).log_softmax(-1)
+    gap = finite_gap(
+        h, head, 0.2, logp, 64, torch.Generator().manual_seed(17), protected=0
+    )
+    torch.testing.assert_close(gap, torch.zeros_like(gap), atol=1e-12, rtol=0)
+    control = finite_gap(
+        h, head, 0.2, logp, 64, torch.Generator().manual_seed(17), protected=1
+    )
+    assert control.item() > 0

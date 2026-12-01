@@ -9,7 +9,12 @@ from pathlib import Path
 
 import torch
 import transformers
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    PreTrainedModel,
+    PreTrainedTokenizerBase,
+)
 
 from probe import REVISION, bits_per_byte, digest, examples, save, score_readout
 
@@ -37,8 +42,9 @@ MODELS = {
 }
 
 
-@torch.inference_mode()
-def run(model: str, device: str, output: Path, panel: str) -> None:
+def load_checkpoint(
+    model: str, device: str
+) -> tuple[PreTrainedModel, PreTrainedTokenizerBase]:
     repo, revision = MODELS[model]
     directory = (
         Path(os.environ.get("LM_SNAPSHOT_ROOT", "."))
@@ -52,6 +58,38 @@ def run(model: str, device: str, output: Path, panel: str) -> None:
     lm = AutoModelForCausalLM.from_pretrained(
         source, revision=revision, dtype=torch.float32, device_map={"": device}
     ).eval()
+    return lm, tok
+
+
+def readout_inputs(
+    lm: PreTrainedModel,
+    tok: PreTrainedTokenizerBase,
+    prefix: str,
+    text: str,
+    device: str,
+    verify: bool,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    # Condition on exactly the same raw prefix and score every byte of the continuation.
+    # Tokenize the two fields separately to keep the boundary fixed across vocabularies.
+    prefix_ids = tok.encode(prefix, add_special_tokens=False)
+    targets = tok.encode(text, add_special_tokens=False)
+    seq = prefix_ids + targets
+    if tok.decode(seq, clean_up_tokenization_spaces=False) != prefix + text:
+        raise ValueError("Tokenizer changed the evaluation passage")
+    x = torch.tensor(seq, device=device).unsqueeze(0)
+    hidden = lm.base_model(input_ids=x[:, :-1], use_cache=False).last_hidden_state
+    if verify:
+        expected = lm(input_ids=x[:, :-1], use_cache=False).logits
+        torch.testing.assert_close(
+            lm.get_output_embeddings()(hidden), expected, rtol=1e-4, atol=1e-4
+        )
+    return hidden[:, len(prefix_ids) - 1 :], x[:, len(prefix_ids) :]
+
+
+@torch.inference_mode()
+def run(model: str, device: str, output: Path, panel: str) -> None:
+    repo, revision = MODELS[model]
+    lm, tok = load_checkpoint(model, device)
     head = lm.get_output_embeddings()
     result = {}
     if panel == "ladder":
@@ -62,24 +100,11 @@ def run(model: str, device: str, output: Path, panel: str) -> None:
     for split, passages in sets.items():
         data = []
         for i, (key, prefix, text) in enumerate(passages):
-            # Condition on exactly the same raw prefix and score every byte of the continuation.
-            # Tokenize the two fields separately to keep the boundary fixed across vocabularies.
-            prefix_ids = tok.encode(prefix, add_special_tokens=False)
-            targets = tok.encode(text, add_special_tokens=False)
-            seq = prefix_ids + targets
-            if tok.decode(seq, clean_up_tokenization_spaces=False) != prefix + text:
-                raise ValueError(f"Tokenizer changed article {key}")
-            x = torch.tensor(seq, device=device).unsqueeze(0)
-            hidden = lm.base_model(
-                input_ids=x[:, :-1], use_cache=False
-            ).last_hidden_state
-            if i == 0:
-                expected = lm(input_ids=x[:, :-1], use_cache=False).logits
-                torch.testing.assert_close(head(hidden), expected, rtol=1e-4, atol=1e-4)
+            h, targets = readout_inputs(lm, tok, prefix, text, device, i == 0)
             rng = torch.Generator(device=device).manual_seed(6711 + key)
             row = score_readout(
-                hidden[:, len(prefix_ids) - 1 :],
-                x[:, len(prefix_ids) :],
+                h,
+                targets,
                 head,
                 len(text.encode()),
                 0.2,

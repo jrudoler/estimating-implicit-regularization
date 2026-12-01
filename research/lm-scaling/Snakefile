@@ -14,6 +14,7 @@ rule all:
                arm=["clean", "dropout", "explicit", "averaged"]),
         expand(ROOT + "/pretrained/{model}.json", model=MODELS),
         expand(ROOT + "/ladder/{model}.json", model=LADDER),
+        expand(ROOT + "/channels/{model}.json", model=["qwen-3b", "qwen-7b", "pythia-160m", "pythia-410m"]),
 
 rule train_rnn:
     input:
@@ -42,3 +43,13 @@ rule ladder:
         ROOT + "/ladder/{model}.json",
     shell:
         "{PYTHON:q} {input.script:q} --panel ladder --model {wildcards.model:q} --output {output:q}"
+
+rule channel_protection:
+    input:
+        script=SCRIPTS + "/channels.py",
+        model=SCRIPTS + "/pretrained.py",
+        common=SCRIPTS + "/probe.py",
+    output:
+        ROOT + "/channels/{model}.json",
+    shell:
+        "{PYTHON:q} {input.script:q} --model {wildcards.model:q} --output {output:q}"

@@ -106,3 +106,14 @@ Differences are larger minus smaller. The six D intervals use 100,000 paired art
 | qwen-3b → qwen-7b | +0.28198 | [+0.24637, +0.31880] | -0.06647 |
 
 Across providers, lower D accompanies lower independent BPB in 5 of 16 Pythia–Qwen comparisons. These comparisons share checkpoints and evaluation text.
+
+## Held-out coordinate protection
+
+The calibration panel selects the readout coordinate with the largest summed second-order contribution. On 64 separate articles we repeat the finite-mask measurement with that coordinate always at its clean value. A seeded random other coordinate controls for protecting any coordinate. Identical random masks pair the three interventions within each model.
+
+| Checkpoint | Selected coordinate (zero-based) | Share of analytic penalty | D, all eligible | D, top protected | D, random protected | Held-out D removed by protecting top |
+|---|---:|---:|---:|---:|---:|---:|
+| pythia-160m | 515 of 768 | 0.2% | 2.06659 | 2.06211 | 2.06438 | 0.2% |
+| pythia-410m | 719 of 1024 | 1.6% | 0.18972 | 0.18660 | 0.18958 | 1.6% |
+| qwen-3b | 1979 of 2048 | 23.1% | 0.31004 | 0.24546 | 0.30970 | 20.8% |
+| qwen-7b | 879 of 3584 | 23.2% | 0.56881 | 0.45951 | 0.56878 | 19.2% |

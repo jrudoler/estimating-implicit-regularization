@@ -78,12 +78,17 @@ def training_bytes() -> bytes:
     return "\n".join(lines).encode("utf8")[:262144]
 
 
-def fisher(h: Tensor, head: nn.Linear, q: float, logp: Tensor) -> Tensor:
-    """Second-order increase in NLL per position (all terms differentiable)."""
+def coordinate_curvature(h: Tensor, head: nn.Linear, logp: Tensor) -> Tensor:
+    """Per-coordinate contractions before multiplying by the dropout variance."""
     p = logp.exp()
     w = head.weight
     var = p @ w.square() - (p @ w).square()
-    return (h.square() * var).sum(-1) * (0.5 * q / (1 - q))
+    return h.square() * var
+
+
+def fisher(h: Tensor, head: nn.Linear, q: float, logp: Tensor) -> Tensor:
+    """Second-order increase in NLL per position (all terms differentiable)."""
+    return coordinate_curvature(h, head, logp).sum(-1) * (0.5 * q / (1 - q))
 
 
 def finite_gap(
@@ -93,13 +98,17 @@ def finite_gap(
     logp: Tensor,
     draws: int,
     generator: torch.Generator,
+    protected: int | None = None,
 ) -> Tensor:
     """Unbiased estimate of E KL(p_clean || p_noisy) with the linear term removed."""
     p = logp.exp()
     total = torch.zeros_like(h[..., 0])
     for _ in range(draws):
         keep = torch.rand(h.shape, generator=generator, device=h.device) >= q
-        delta = F.linear(h * (keep.to(h.dtype) / (1 - q) - 1), head.weight)
+        noise = keep.to(h.dtype) / (1 - q) - 1
+        if protected is not None:
+            noise[..., protected] = 0
+        delta = F.linear(h * noise, head.weight)
         total = total + torch.logsumexp(logp + delta, dim=-1) - (p * delta).sum(-1)
     return total / draws
 

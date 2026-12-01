@@ -30,6 +30,14 @@ case "${1:?Expected pretrained, ladder, rnn or averaged}" in
             "$python_bin" research/lm-scaling/pretrained.py --panel ladder --model "$model" --output "$f"
         fi
         ;;
+    channels)
+        models=(qwen-7b qwen-3b pythia-410m pythia-160m)
+        model="${models[${SLURM_ARRAY_TASK_ID:?Submit as an array}]}"
+        f="data/generated/lm_scaling/channels/$model.json"
+        if [[ ! -f "$f" ]]; then
+            "$python_bin" research/lm-scaling/channels.py --model "$model" --output "$f"
+        fi
+        ;;
     rnn|averaged)
         if [[ -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then
             widths=(64 192 512)

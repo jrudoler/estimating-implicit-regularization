@@ -26,6 +26,7 @@ sbatch research/lm-scaling/run.sbatch pretrained
 sbatch --array=0-8%2 research/lm-scaling/run.sbatch rnn
 sbatch --array=0-8%2 research/lm-scaling/run.sbatch averaged
 sbatch --mem=72G --array=0-7%2 research/lm-scaling/run.sbatch ladder
+sbatch --mem=72G --array=0-3%2 research/lm-scaling/run.sbatch channels
 ```
 
 The old ridge audit can also be reproduced with the three historical JSON directories from the earlier checkout:

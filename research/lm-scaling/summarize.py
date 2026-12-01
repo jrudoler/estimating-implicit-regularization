@@ -25,6 +25,9 @@ LADDERS = (
 )
 
 
+CHANNEL_MODELS = ("pythia-160m", "pythia-410m", "qwen-3b", "qwen-7b")
+
+
 def pack(root: Path, out: Path) -> dict:
     files = [
         f"rnn/{w}-{s}-{a}.json"
@@ -34,6 +37,7 @@ def pack(root: Path, out: Path) -> dict:
     ]
     files += [f"pretrained/{m}.json" for pair in PAIRS for m in pair]
     files += [f"ladder/{m}.json" for family in LADDERS for m in family]
+    files += [f"channels/{m}.json" for m in CHANNEL_MODELS]
     data = {name: json.loads((root / name).read_text()) for name in files}
     out.write_bytes(
         gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0)
@@ -122,6 +126,27 @@ def ladder_report(data: dict) -> list[str]:
             f"Across providers, lower D accompanies lower independent BPB in {concordant} of 16 Pythia–Qwen comparisons. These comparisons share checkpoints and evaluation text.",
         ]
     )
+    return rows
+
+
+def channel_report(data: dict) -> list[str]:
+    rows = [
+        "",
+        "## Held-out coordinate protection",
+        "",
+        "The calibration panel selects the readout coordinate with the largest summed second-order contribution. On 64 separate articles we repeat the finite-mask measurement with that coordinate always at its clean value. A seeded random other coordinate controls for protecting any coordinate. Identical random masks pair the three interventions within each model.",
+        "",
+        "| Checkpoint | Selected coordinate (zero-based) | Share of analytic penalty | D, all eligible | D, top protected | D, random protected | Held-out D removed by protecting top |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for model in CHANNEL_MODELS:
+        m = data[f"channels/{model}.json"]
+        full, top, control = [
+            bits_per_byte(m["test"], key) for key in ("all", "top", "random")
+        ]
+        rows.append(
+            f"| {model} | {m['coordinate']} of {m['width']} | {100 * m['top_share']:.1f}% | {full:.5f} | {top:.5f} | {control:.5f} | {100 * (1 - top / full):.1f}% |"
+        )
     return rows
 
 
@@ -300,6 +325,8 @@ def report(data: dict) -> str:
     )
     if f"ladder/{LADDERS[0][0]}.json" in data:
         rows.extend(ladder_report(data))
+    if f"channels/{CHANNEL_MODELS[0]}.json" in data:
+        rows.extend(channel_report(data))
     return "\n".join(rows) + "\n"
 
 
