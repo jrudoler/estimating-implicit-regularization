@@ -38,6 +38,11 @@ case "${1:?Expected pretrained, ladder, rnn or averaged}" in
             "$python_bin" research/lm-scaling/channels.py --model "$model" --output "$f"
         fi
         ;;
+    residual)
+        seed="${SLURM_ARRAY_TASK_ID:?Submit seeds as array indices}"
+        f="data/generated/lm_scaling/residual/$seed.json"
+        "$python_bin" research/lm-scaling/residual_pilot.py --seed "$seed" --device "${LM_DEVICE:-cuda}" --output "$f"
+        ;;
     rnn|averaged)
         if [[ -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then
             widths=(64 192 512)

@@ -13,6 +13,7 @@ rule all:
         expand(ROOT + "/rnn/{width}-{seed}-{arm}.json", width=[64,192,512], seed=[1,2,3],
                arm=["clean", "dropout", "explicit", "averaged"]),
         expand(ROOT + "/pretrained/{model}.json", model=MODELS),
+        expand(ROOT + "/residual/{seed}.json", seed=[1,2,3]),
         expand(ROOT + "/ladder/{model}.json", model=LADDER),
         expand(ROOT + "/channels/{model}.json", model=["qwen-3b", "qwen-7b", "pythia-160m", "pythia-410m"]),
 
@@ -53,3 +54,12 @@ rule channel_protection:
         ROOT + "/channels/{model}.json",
     shell:
         "{PYTHON:q} {input.script:q} --model {wildcards.model:q} --output {output:q}"
+
+rule residual_pilot:
+    input:
+        script=SCRIPTS + "/residual_pilot.py",
+        common=SCRIPTS + "/probe.py",
+    output:
+        ROOT + "/residual/{seed}.json",
+    shell:
+        "{PYTHON:q} {input.script:q} --seed {wildcards.seed:q} --output {output:q}"

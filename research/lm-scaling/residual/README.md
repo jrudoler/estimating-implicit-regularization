@@ -9,3 +9,11 @@ Compare four-block causal convolutional byte language models on WikiText-2 raw. 
 As a separate gradient-matching question, ask whether preferring identity transformations explains the architectural effect. At the trained **plain** model's weights, compute the same-data target t = grad L_skip − grad L_plain by toggling all four skips without changing weights. Use as candidate R the mean of ||F(h) − h||²/(2d) over blocks and scored positions on the plain path, before normalization. Fit one signed scalar by projecting t onto grad R on eight validation articles. On eight disjoint articles report the uncentered residual R², the R² for the nonnegative coefficient, and gradient norms. A positive R² across seeds is a minimum condition for considering explicit replacement. A favorable test-loss contrast alone would not establish an implicit penalty. The target describes a local change in the raw loss gradient under an architectural switch. It does not model Adam's updates.
 
 The identity skip is motivated by the original residual learning formulation and by the manuscript's discussion of parameter-free skips with shared weight coordinates. [He et al.](https://arxiv.org/abs/1512.03385)
+
+## Reproduction
+
+The three runs are available from the dedicated research Snakefile. Run from the repository root in the project environment. The scheduler entry point accepts an optional LM_DEVICE for small CPU runs. Per-seed outputs go to data/generated/lm_scaling/residual/.
+
+```bash
+uv run snakemake -s research/lm-scaling/Snakefile -j1 data/generated/lm_scaling/residual/{1,2,3}.json
+```
