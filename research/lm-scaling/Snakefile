@@ -6,11 +6,14 @@ ROOT = "data/generated/lm_scaling"
 PYTHON = sys.executable
 MODELS = ["pythia-1b", "pythia-2.8b", "qwen-0.5b", "qwen-1.5b"]
 
+LADDER = MODELS + ["pythia-160m", "pythia-410m", "qwen-3b", "qwen-7b"]
+
 rule all:
     input:
         expand(ROOT + "/rnn/{width}-{seed}-{arm}.json", width=[64,192,512], seed=[1,2,3],
                arm=["clean", "dropout", "explicit", "averaged"]),
         expand(ROOT + "/pretrained/{model}.json", model=MODELS),
+        expand(ROOT + "/ladder/{model}.json", model=LADDER),
 
 rule train_rnn:
     input:
@@ -30,3 +33,12 @@ rule pretrained:
         ROOT + "/pretrained/{model}.json",
     shell:
         "{PYTHON:q} {input.script:q} --model {wildcards.model:q} --output {output:q}"
+
+rule ladder:
+    input:
+        script=SCRIPTS + "/pretrained.py",
+        common=SCRIPTS + "/probe.py",
+    output:
+        ROOT + "/ladder/{model}.json",
+    shell:
+        "{PYTHON:q} {input.script:q} --panel ladder --model {wildcards.model:q} --output {output:q}"

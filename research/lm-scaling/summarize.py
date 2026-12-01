@@ -19,6 +19,12 @@ ARMS = ("clean", "dropout", "explicit")
 PAIRS = (("pythia-1b", "pythia-2.8b"), ("qwen-0.5b", "qwen-1.5b"))
 
 
+LADDERS = (
+    ("pythia-160m", "pythia-410m", "pythia-1b", "pythia-2.8b"),
+    ("qwen-0.5b", "qwen-1.5b", "qwen-3b", "qwen-7b"),
+)
+
+
 def pack(root: Path, out: Path) -> dict:
     files = [
         f"rnn/{w}-{s}-{a}.json"
@@ -27,6 +33,7 @@ def pack(root: Path, out: Path) -> dict:
         for a in (*ARMS, "averaged")
     ]
     files += [f"pretrained/{m}.json" for pair in PAIRS for m in pair]
+    files += [f"ladder/{m}.json" for family in LADDERS for m in family]
     data = {name: json.loads((root / name).read_text()) for name in files}
     out.write_bytes(
         gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0)
@@ -35,7 +42,12 @@ def pack(root: Path, out: Path) -> dict:
 
 
 def interval(
-    small: list[dict], large: list[dict], key: str
+    small: list[dict],
+    large: list[dict],
+    key: str,
+    *,
+    draws: int = 10000,
+    alpha: float = 0.05,
 ) -> tuple[float, float, float]:
     if [(x["hash"], x["article"], x["nbytes"]) for x in small] != [
         (x["hash"], x["article"], x["nbytes"]) for x in large
@@ -43,9 +55,74 @@ def interval(
         raise ValueError("Unpaired articles")
     diff = np.array([b[key] - a[key] for a, b in zip(small, large, strict=True)])
     nb = np.array([x["nbytes"] for x in small]) * math.log(2)
-    draw = np.random.default_rng(4112).integers(len(nb), size=(10000, len(nb)))
-    lo, hi = np.quantile(diff[draw].sum(1) / nb[draw].sum(1), [0.025, 0.975])
+    draw = np.random.default_rng(4112).integers(len(nb), size=(draws, len(nb)))
+    lo, hi = np.quantile(
+        diff[draw].sum(1) / nb[draw].sum(1), [alpha / 2, 1 - alpha / 2]
+    )
     return diff.sum() / nb.sum(), lo, hi
+
+
+def ladder_report(data: dict) -> list[str]:
+    rows = [
+        "",
+        "## Four-size replication on fresh articles",
+        "",
+        "All eight base checkpoints were evaluated on WikiText-2 train articles reserved for this replication. The first 64 articles measure D, and a disjoint 64 measure clean BPB. These articles may overlap provider pretraining. F denotes the analytic prediction for D.",
+        "",
+        "| Checkpoint | Unique parameters | D | F | Predictive entropy | Clean BPB |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    metrics = {}
+    for family in LADDERS:
+        for model in family:
+            m = data[f"ladder/{model}.json"]
+            vals = [
+                bits_per_byte(m["validation"], key)
+                for key in ("gap_nats", "fisher_nats", "entropy_nats")
+            ]
+            bpb = bits_per_byte(m["test"], "loss_nats")
+            metrics[model] = (vals[0], bpb)
+            rows.append(
+                f"| {model} | {m['params']:,} | "
+                + " | ".join(f"{v:.5f}" for v in [*vals, bpb])
+                + " |"
+            )
+    rows.extend(
+        [
+            "",
+            "### Adjacent size comparisons",
+            "",
+            "Differences are larger minus smaller. The six D intervals use 100,000 paired article resamples with a two-sided Bonferroni correction for a nominal 95% simultaneous coverage. These percentile bootstrap intervals approximate evaluation-text uncertainty conditional on the selected checkpoints and mask draws. BPB differences are descriptive.",
+            "",
+            "| Smaller → larger | ΔD | Simultaneous interval | Δ clean BPB |",
+            "|---|---:|---:|---:|",
+        ]
+    )
+    for family in LADDERS:
+        for low, high in zip(family, family[1:]):
+            smaller, larger = (
+                data[f"ladder/{m}.json"]["validation"] for m in (low, high)
+            )
+            delta, lower, upper = interval(
+                smaller, larger, "gap_nats", draws=100000, alpha=0.05 / 6
+            )
+            dbpb = metrics[high][1] - metrics[low][1]
+            rows.append(
+                f"| {low} → {high} | {delta:+.5f} | [{lower:+.5f}, {upper:+.5f}] | {dbpb:+.5f} |"
+            )
+    concordant = 0
+    for a in LADDERS[0]:
+        for b in LADDERS[1]:
+            da, pa = metrics[a]
+            db, pb = metrics[b]
+            concordant += int((da - db) * (pa - pb) > 0)
+    rows.extend(
+        [
+            "",
+            f"Across providers, lower D accompanies lower independent BPB in {concordant} of 16 Pythia–Qwen comparisons. These comparisons share checkpoints and evaluation text.",
+        ]
+    )
+    return rows
 
 
 def report(data: dict) -> str:
@@ -221,6 +298,8 @@ def report(data: dict) -> str:
             "The compressed measurement archive includes per-article sufficient statistics, excerpt hashes, both RNN checkpoints, target and residual gradient norms, and all snapshot revisions. The companion progress log interprets the decision rules.",
         ]
     )
+    if f"ladder/{LADDERS[0][0]}.json" in data:
+        rows.extend(ladder_report(data))
     return "\n".join(rows) + "\n"
 
 

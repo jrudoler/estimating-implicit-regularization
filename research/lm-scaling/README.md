@@ -2,7 +2,7 @@
 
 [Design and literature](PLAN.md) · [Earlier LLM ridge experiments](AUDIT.md) · [Progress and decisions](PROGRESS.md) · [Numerical results](RESULTS.md)
 
-Run commands from the repository root. The dedicated Snakefile trains the 27 original LSTMs and nine mask-averaged controls and measures four base Transformer checkpoints. It writes per-run JSON to `data/generated/lm_scaling/`. Each result is published locally only after its run completes. In the commands below, a project environment provisioned with `uv sync --group dev` supplies the dependencies.
+Run commands from the repository root. The dedicated Snakefile trains the 27 original LSTMs and nine mask-averaged controls and measures the four-checkpoint pilot and eight-checkpoint replication across two Transformer families. It writes per-run JSON to `data/generated/lm_scaling/`. Each result is published locally only after its run completes. In the commands below, a project environment provisioned with `uv sync --group dev` supplies the dependencies.
 
 ```bash
 uv run pytest -q research/lm-scaling/test_probe.py
@@ -25,6 +25,7 @@ mkdir -p logs/slurm
 sbatch research/lm-scaling/run.sbatch pretrained
 sbatch --array=0-8%2 research/lm-scaling/run.sbatch rnn
 sbatch --array=0-8%2 research/lm-scaling/run.sbatch averaged
+sbatch --mem=72G --array=0-7%2 research/lm-scaling/run.sbatch ladder
 ```
 
 The old ridge audit can also be reproduced with the three historical JSON directories from the earlier checkout:

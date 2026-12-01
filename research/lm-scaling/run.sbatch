@@ -12,7 +12,7 @@ cd "${SLURM_SUBMIT_DIR:?Submit from the research checkout root}"
 export OMP_NUM_THREADS=4
 export TOKENIZERS_PARALLELISM=false
 python_bin="${LM_PYTHON:-$PWD/.venv/bin/python}"
-case "${1:?Expected pretrained or rnn}" in
+case "${1:?Expected pretrained, ladder, rnn or averaged}" in
     pretrained)
         for model in pythia-1b pythia-2.8b qwen-0.5b qwen-1.5b; do
             f="data/generated/lm_scaling/pretrained/$model.json"
@@ -20,6 +20,15 @@ case "${1:?Expected pretrained or rnn}" in
                 "$python_bin" research/lm-scaling/pretrained.py --model "$model" --output "$f"
             fi
         done
+        ;;
+    ladder)
+        # Start the largest snapshots first to overlap shared-storage reads.
+        models=(qwen-7b qwen-3b pythia-2.8b pythia-1b qwen-1.5b qwen-0.5b pythia-410m pythia-160m)
+        model="${models[${SLURM_ARRAY_TASK_ID:?Submit as an array}]}"
+        f="data/generated/lm_scaling/ladder/$model.json"
+        if [[ ! -f "$f" ]]; then
+            "$python_bin" research/lm-scaling/pretrained.py --panel ladder --model "$model" --output "$f"
+        fi
         ;;
     rnn|averaged)
         if [[ -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then

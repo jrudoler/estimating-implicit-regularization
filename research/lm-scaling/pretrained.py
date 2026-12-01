@@ -14,6 +14,16 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from probe import REVISION, bits_per_byte, digest, examples, save, score_readout
 
 MODELS = {
+    "pythia-160m": (
+        "EleutherAI/pythia-160m-deduped",
+        "582159a2dfe3e712a8d47ae83dec95ae3bde8e7e",
+    ),
+    "pythia-410m": (
+        "EleutherAI/pythia-410m-deduped",
+        "c4fc8d586d62df497f1f9b69d66d3ca419992d3e",
+    ),
+    "qwen-3b": ("Qwen/Qwen2.5-3B", "3aab1f1954e9cc14eb9509a215f9e5ca08227a9b"),
+    "qwen-7b": ("Qwen/Qwen2.5-7B", "d149729398750b98c0af14eb82c78cfe92750796"),
     "pythia-1b": (
         "EleutherAI/pythia-1b-deduped",
         "7199d8fc61a6d565cd1f3c62bf11525b563e13b2",
@@ -28,7 +38,7 @@ MODELS = {
 
 
 @torch.inference_mode()
-def run(model: str, device: str, output: Path) -> None:
+def run(model: str, device: str, output: Path, panel: str) -> None:
     repo, revision = MODELS[model]
     directory = (
         Path(os.environ.get("LM_SNAPSHOT_ROOT", "."))
@@ -38,18 +48,20 @@ def run(model: str, device: str, output: Path) -> None:
     )
     source = str(directory) if directory.is_dir() else repo
     tok = AutoTokenizer.from_pretrained(source, revision=revision)
-    lm = (
-        AutoModelForCausalLM.from_pretrained(
-            source, revision=revision, dtype=torch.float32
-        )
-        .eval()
-        .to(device)
-    )
+    logging.info("Loading %s at %s", repo, revision)
+    lm = AutoModelForCausalLM.from_pretrained(
+        source, revision=revision, dtype=torch.float32, device_map={"": device}
+    ).eval()
     head = lm.get_output_embeddings()
     result = {}
-    for split in ("validation", "test"):
+    if panel == "ladder":
+        fresh = examples("train", 128)
+        sets = {"validation": fresh[:64], "test": fresh[64:]}
+    else:
+        sets = {role: examples(role) for role in ("validation", "test")}
+    for split, passages in sets.items():
         data = []
-        for i, (key, prefix, text) in enumerate(examples(split)):
+        for i, (key, prefix, text) in enumerate(passages):
             # Condition on exactly the same raw prefix and score every byte of the continuation.
             # Tokenize the two fields separately to keep the boundary fixed across vocabularies.
             prefix_ids = tok.encode(prefix, add_special_tokens=False)
@@ -84,6 +96,8 @@ def run(model: str, device: str, output: Path) -> None:
         output,
         dict(
             model=model,
+            panel=panel,
+            corpus_split="train" if panel == "ladder" else "validation/test",
             repo=repo,
             model_revision=revision,
             revision=REVISION,
@@ -102,6 +116,7 @@ def run(model: str, device: str, output: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=list(MODELS), required=True)
+    parser.add_argument("--panel", choices=("pilot", "ladder"), default="pilot")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--output", type=Path, required=True)
     logging.basicConfig(
