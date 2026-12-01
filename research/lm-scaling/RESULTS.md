@@ -76,3 +76,33 @@ Percentile 95% intervals use 10,000 paired resamples of the same 32 articles, co
 | qwen | -0.17677 [-0.20518, -0.14774] | -0.18062 [-0.22148, -0.14126] |
 
 The compressed measurement archive includes per-article sufficient statistics, excerpt hashes, both RNN checkpoints, target and residual gradient norms, and all snapshot revisions. The companion progress log interprets the decision rules.
+
+## Four-size replication on fresh articles
+
+All eight base checkpoints were evaluated on WikiText-2 train articles reserved for this replication. The first 64 articles measure D, and a disjoint 64 measure clean BPB. These articles may overlap provider pretraining. F denotes the analytic prediction for D.
+
+| Checkpoint | Unique parameters | D | F | Predictive entropy | Clean BPB |
+|---|---:|---:|---:|---:|---:|
+| pythia-160m | 162,322,944 | 2.09586 | 1.86127 | 1.48942 | 1.58044 |
+| pythia-410m | 405,334,016 | 0.18862 | 0.18534 | 1.28303 | 1.43110 |
+| pythia-1b | 1,011,781,632 | 0.13606 | 0.13454 | 1.20316 | 1.35316 |
+| pythia-2.8b | 2,775,208,960 | 0.11796 | 0.11769 | 1.12172 | 1.26632 |
+| qwen-0.5b | 494,032,768 | 0.56814 | 0.51344 | 1.21220 | 1.33826 |
+| qwen-1.5b | 1,543,714,304 | 0.35511 | 0.33836 | 1.04218 | 1.22396 |
+| qwen-3b | 3,085,938,688 | 0.31076 | 0.29233 | 0.98477 | 1.19760 |
+| qwen-7b | 7,615,616,512 | 0.59274 | 0.42579 | 0.92544 | 1.13113 |
+
+### Adjacent size comparisons
+
+Differences are larger minus smaller. The six D intervals use 100,000 paired article resamples with a two-sided Bonferroni correction for a nominal 95% simultaneous coverage. These percentile bootstrap intervals approximate evaluation-text uncertainty conditional on the selected checkpoints and mask draws. BPB differences are descriptive.
+
+| Smaller → larger | ΔD | Simultaneous interval | Δ clean BPB |
+|---|---:|---:|---:|
+| pythia-160m → pythia-410m | -1.90725 | [-2.00298, -1.81667] | -0.14934 |
+| pythia-410m → pythia-1b | -0.05256 | [-0.05719, -0.04805] | -0.07794 |
+| pythia-1b → pythia-2.8b | -0.01810 | [-0.02174, -0.01471] | -0.08684 |
+| qwen-0.5b → qwen-1.5b | -0.21303 | [-0.24376, -0.18356] | -0.11430 |
+| qwen-1.5b → qwen-3b | -0.04435 | [-0.05712, -0.03156] | -0.02637 |
+| qwen-3b → qwen-7b | +0.28198 | [+0.24637, +0.31880] | -0.06647 |
+
+Across providers, lower D accompanies lower independent BPB in 5 of 16 Pythia–Qwen comparisons. These comparisons share checkpoints and evaluation text.

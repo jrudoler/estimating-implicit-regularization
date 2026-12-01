@@ -4,7 +4,7 @@ The relevant branch is `origin/olmo-ridge-estimation` at `a36385f`. Its substant
 
 ## Numerical checks against saved measurements
 
-| 1,048,064 predicted WikiText-103 tokens, float32 | Signed cosine (−g, θ), attention + MLP | Signed projection R² |
+| 1,048,064 predicted WikiText-103 tokens, float32 | Signed cosine (−g, θ), attention + MLP | Unconstrained projection R² |
 | --- | ---: | ---: |
 | Pythia deduped 1B | −0.00001420 | 2.02e−10 |
 | Pythia deduped 2.8B | −0.0001554 | 2.41e−8 |
