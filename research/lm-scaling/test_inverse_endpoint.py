@@ -2,6 +2,8 @@ import torch
 from torch.nn import functional as F
 
 from inverse_endpoint import base_penalty, endpoint_fit
+from residual_endpoint import fit_plain
+from residual_pilot import ResidualLM
 from rnn import ByteLM
 
 
@@ -25,3 +27,28 @@ def test_score_is_residual_of_full_clean_gradient(monkeypatch) -> None:
     assert abs(fit["clean_grad_norm"] - g.norm().item()) < 1e-9
     assert abs(fit["residual_norm"] - r.norm().item()) < 1e-9
     assert abs(fit["r2"] - (1 - r.dot(r) / g.dot(g)).item()) < 1e-9
+
+
+def test_skip_fit_only_uses_ablated_model(monkeypatch) -> None:
+    torch.manual_seed(7)
+    model = ResidualLM(width=4, depth=2).double()
+    forward = model.forward
+
+    def ablated(tokens, skip, measure_identity=False):
+        assert not skip
+        return forward(tokens, skip, measure_identity)
+
+    monkeypatch.setattr(model, "forward", ablated)
+    batches = torch.randint(256, (3, 2, 6))
+    fit = fit_plain(model, batches)
+    ids = batches.flatten(0, 1)
+    logits, penalty = model(ids[:, :-1], False, True)
+    loss = F.cross_entropy(logits.flatten(0, 1), ids[:, 1:].flatten())
+    params = tuple(model.parameters())
+    clean = torch.autograd.grad(loss, params, retain_graph=True)
+    residual = torch.autograd.grad(loss + fit["coefficient"] * penalty.mean(), params)
+    squared = sum(g.square().sum().item() for g in clean)
+    error = sum(g.square().sum().item() for g in residual)
+    assert abs(fit["gradient_norm"] - squared**0.5) < 1e-9
+    assert abs(fit["residual_norm"] - error**0.5) < 1e-9
+    assert abs(fit["r2"] - (1 - error / squared)) < 1e-9

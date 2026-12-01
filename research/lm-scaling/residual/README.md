@@ -1,6 +1,6 @@
 # Estimating the effect of identity skip connections
 
-The architectural question concerns residual connections. The earlier output-dropout experiment is a positive control for gradient matching. Its fitted scalar describes dropout at the vocabulary head. The signed difference between skip-on and skip-off gradients below also requires a direct intervention. Inferring a skip-induced penalty from the clean ablated loss at a residual-trained endpoint is a separate, open test.
+The architectural question concerns residual connections. The output-dropout experiment studies dropout at the vocabulary head. The original pilot below measures the signed difference between skip-on and skip-off gradients. A follow-up applies the paper's endpoint estimator to the ablated training-loss gradient at the skip-trained weights. [Endpoint design and results](ENDPOINT.md)
 
 ## Pilot design recorded before training
 
