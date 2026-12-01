@@ -27,3 +27,32 @@ PYTHONPATH=src uv run pytest -q research/lm-scaling/test_residual_candidates.py
 ## Follow-up on the proposed mechanisms
 
 The gradient-direction penalty had the largest individual R² in each seed (0.3–4.0%). Before comparing the property values, specify a paired descriptive check of all four proposed mechanisms. Use one 96-target window from each of the 32 existing test articles, starting at the first byte of the scored excerpt. Measure the four penalty values for each native architecture at the common initialization and at its own trained weights. For each seed pair use the same directions, perturbations, windows and readout projections. Use fresh probe seeds disjoint from fitting. A smaller value means smaller branch responses, gains nearer one, more consistent directions, or better shallow predictions respectively. These direct measurements test the premise behind each proposal. Only the earlier skip-removed endpoint calculation tests gradient cancellation.
+
+## Endpoint and replacement results
+
+The four-parameter family explained 1.76% of the squared ablated loss gradient at the skip-trained endpoints. The mean gradient norm fell from 7.728 to 7.647. Fitting on even-indexed batches and scoring on odd-indexed batches gave a mean R² of 1.74%. The direction penalty accounted for essentially all of this fit. Its fitted coefficient varied substantially by seed under the stated units. The columns below are percentages of the full squared loss gradient explained by nonnegative coefficients.
+
+| Candidate | Seed 1 | Seed 2 | Seed 3 | Mean |
+|---|---:|---:|---:|---:|
+| Small branch responses | 0 | 0 | 0 | 0 |
+| Stable gradient magnitude | 0.055 | 0 | 0 | 0.018 |
+| Stable gradient direction | 0.301 | 4.036 | 0.947 | 1.761 |
+| Shallow prediction loss | 0 | 0 | 0 | 0 |
+| All four | 0.305 | 4.036 | 0.947 | 1.763 |
+
+At the paired plain-trained endpoints the direction penalty explained 0% in all three seeds. The joint score in that control averaged 0.71%. All six full loss-gradient norms reproduced the corresponding previous endpoint measurements to within 0.000001. [Coefficients, per-seed fits and split diagnostics](candidate-fits.csv)
+
+Retraining the plain model with the fitted coefficients made it a worse substitute for the skip model on average. Test loss increased from 2.972 to 3.038 bits per byte, against 2.813 for the skip model. Test predictive disagreement increased from 33.5% to 36.3%, and KL divergence from the skip model increased from 0.264 to 0.278 nats. Relative weight distance increased from 1.090 to 1.112. These results concern gradient-based substitution at a fixed budget of 400 updates in one post-normalized architecture. [Per-seed weight and prediction comparisons](candidate-replacement.csv)
+
+## What the skips actually changed
+
+The next table gives mean penalty values over 32 held-out windows and three seeds. Every trained skip model had gains closer to one, more consistent gradient directions, and lower intermediate prediction loss than its paired plain model. The direction penalty measures one minus cosine similarity, so both models had high absolute cosine similarity at the chosen small perturbation. The response-energy difference changed sign across seeds.
+
+| Property | Initial plain | Initial skips | Trained plain | Trained skips |
+|---|---:|---:|---:|---:|
+| Half mean squared branch response | 0.02399 | 0.02247 | 0.19410 | 0.20522 |
+| Half mean squared deviation from unit gradient gain | 0.002423 | 0.000123 | 0.071237 | 0.001210 |
+| Gradient direction, 1 − cosine | 0.002203 | 0.000150 | 0.004851 | 0.001327 |
+| Intermediate prediction loss (nats/byte) | 5.6724 | 5.6981 | 5.6708 | 3.0889 |
+
+For this model, identity skips preserved gradient magnitudes even at initialization, and intermediate representations became much easier to decode during training. Those properties can be measured directly and followed across depths. Adding their scalar penalties to the plain model left almost the entire endpoint loss gradient unexplained. The direct comparison uses fresh probes and no coefficient fitting. Reproduce it by appending `--properties` to the training array command above. [Paired property values by seed](candidate-properties.csv)

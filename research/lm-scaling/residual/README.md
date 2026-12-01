@@ -2,6 +2,8 @@
 
 The architectural question concerns residual connections. The output-dropout experiment studies dropout at the vocabulary head. The original pilot below measures the signed difference between skip-on and skip-off gradients. A follow-up applies the paper's endpoint estimator to the ablated training-loss gradient at the skip-trained weights. [Endpoint design and results](ENDPOINT.md)
 
+Four additional candidates test small branch responses, stable gradient gain and direction, and the usefulness of intermediate features for prediction. The experiments also measure each property directly in the native architectures on held-out text. [Candidate designs, sources and results](CANDIDATES.md)
+
 ## Pilot design recorded before training
 
 Compare four-block causal convolutional byte language models on WikiText-2 raw. In each block use exactly the same learned transformation F and post-addition layer normalization N. Switch between h_next = N(h + F(h)) and h_next = N(F(h)). Pair initial parameters, minibatches and Adam settings across arms, with zero weight decay and dropout. Use width 64, three initialization seeds, 400 updates and the established training byte pool and 32 test excerpts. These choices estimate the total effect of the skip at fixed training exposure. The two architectures can represent different functions at their common parameter initialization. Record initialization and final losses.
