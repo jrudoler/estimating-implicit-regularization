@@ -41,3 +41,7 @@ All four coordinate interventions completed (Slurm 177849). Protecting one calib
 For the frozen-model question, spend the next checkpoint budget on matched training ages in one Pythia suite and a second corpus. Compare held-out prediction from size, training age and predictive entropy against the same predictors with D added. Extending Qwen to larger endpoints solely to search for a monotone coefficient has low priority. The available Qwen base series and Pythia training design support different degrees of attribution. [Qwen2.5 technical report](https://arxiv.org/abs/2412.15115) · [Pythia suite](https://proceedings.mlr.press/v202/biderman23a.html)
 
 **Run record.** The branch contains all 52 small per-run result payloads in a compressed JSON archive: 36 controlled training runs, four frozen pilot evaluations, eight fresh-text evaluations and four coordinate interventions. All Slurm jobs completed on the whartonstat L40S node. Python 3.12.11, PyTorch 2.11.0+cu128 and Transformers 4.57.6 were used. The original and fresh evaluation panels have disjoint excerpt hashes. The pilot and follow-ups were recorded in separate Git commits so it is possible to distinguish prospective and exploratory comparisons.
+
+## Residual-network correction
+
+The intended architecture was a network with residual connections. The LSTM results concern output dropout and remain a separate calibration experiment. The [identity-skip pilot](residual/README.md) now takes priority over the earlier proposed LSTM/Transformer dropout replication.
