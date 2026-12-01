@@ -75,7 +75,13 @@ def load_model(path: Path, device: str) -> ByteLM:
 
 
 def train(
-    directory: Path, seed: int, data: Tensor, rate: float, penalty: float
+    directory: Path,
+    seed: int,
+    data: Tensor,
+    rate: float,
+    penalty: float,
+    checkpoints: tuple[int, ...],
+    verify_endpoint: Path | None = None,
 ) -> dict:
     """Training is allowed to know the intervention; no optimizer or mask state is saved."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -84,7 +90,7 @@ def train(
     model = ByteLM(64).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=0.002)
     rng = torch.Generator().manual_seed(27000 + seed)
-    batches = torch.randint(len(data), (CHECKPOINTS[-1], 32), generator=rng).to(device)
+    batches = torch.randint(len(data), (checkpoints[-1], 32), generator=rng).to(device)
     records = {}
     block_loss = 0.0
     for step, ids in enumerate(batches, 1):
@@ -104,20 +110,36 @@ def train(
         if step % 200 == 0:
             records[str(step)] = block_loss / 200
             block_loss = 0.0
-        if step in CHECKPOINTS:
+        if verify_endpoint is not None and step == CHECKPOINTS[-1]:
+            original = torch.load(
+                verify_endpoint, map_location=device, weights_only=True
+            )
+            for name, value in model.state_dict().items():
+                torch.testing.assert_close(value, original[name], atol=0, rtol=0)
+        if step in checkpoints:
             torch.save(model.state_dict(), directory / f"{step}.pt")
     return records
 
 
-def run(root: Path, seed: int, arm: str, device: str) -> None:
+def run(root: Path, seed: int, arm: str, device: str, extended: bool) -> None:
     data = clean_dataset(device)
+    primary = root / f"{seed}-{arm}" / f"{CHECKPOINTS[-1]}.pt"
+    checkpoints = (9600,) if extended else CHECKPOINTS
+    if extended:
+        root = root / "continuation"
     directory = root / f"{seed}-{arm}"
     objectives = train(
-        directory, seed, data, RATES[arm], 0.25 if arm == "explicit" else 0.0
+        directory,
+        seed,
+        data,
+        RATES[arm],
+        0.25 if arm == "explicit" else 0.0,
+        checkpoints,
+        primary if extended else None,
     )
     fits = {
         str(t): endpoint_fit(load_model(directory / f"{t}.pt", device), data)
-        for t in CHECKPOINTS
+        for t in checkpoints
     }
     result = dict(
         seed=seed,
@@ -129,12 +151,12 @@ def run(root: Path, seed: int, arm: str, device: str) -> None:
         device=device,
     )
     if arm == "high":
-        lam = fits[str(CHECKPOINTS[-1])]["coefficient"]
+        lam = fits[str(checkpoints[-1])]["coefficient"]
         if lam is None:
             raise ValueError("The penalty gradient has zero norm")
-        train(root / f"{seed}-replacement", seed, data, 0.0, lam)
+        train(root / f"{seed}-replacement", seed, data, 0.0, lam, checkpoints)
     save(directory / "result.json", result)
-    logging.info("seed=%s arm=%s final=%s", seed, arm, fits[str(CHECKPOINTS[-1])])
+    logging.info("seed=%s arm=%s final=%s", seed, arm, fits[str(checkpoints[-1])])
 
 
 if __name__ == "__main__":
@@ -143,6 +165,7 @@ if __name__ == "__main__":
     parser.add_argument("--arm", choices=RATES, required=True)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--extended", action="store_true")
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )

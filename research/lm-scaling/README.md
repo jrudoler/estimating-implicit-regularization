@@ -1,6 +1,6 @@
 # Language-model regularization experiments
 
-[Design and literature](PLAN.md) · [Earlier LLM ridge experiments](AUDIT.md) · [Progress and decisions](PROGRESS.md) · [Numerical results](RESULTS.md)
+[Clean endpoint inverse test](inverse/README.md) · [Residual-connection pilot](residual/README.md) · [Design and literature](PLAN.md) · [Earlier LLM ridge experiments](AUDIT.md) · [Progress and decisions](PROGRESS.md) · [Numerical results](RESULTS.md)
 
 Run commands from the repository root. The dedicated Snakefile trains the 27 original LSTMs and nine mask-averaged controls and measures the four-checkpoint pilot and eight-checkpoint replication across two Transformer families. It writes per-run JSON to `data/generated/lm_scaling/`. Each result is published locally only after its run completes. In the commands below, a project environment provisioned with `uv sync --group dev` supplies the dependencies.
 

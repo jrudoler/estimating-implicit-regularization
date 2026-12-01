@@ -15,4 +15,4 @@ export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 arms=(high explicit low zero)
 index="${SLURM_ARRAY_TASK_ID:?}"
 "${LM_PYTHON:-$PWD/.venv/bin/python}" research/lm-scaling/inverse_endpoint.py \
-    --seed "$((index/4+1))" --arm "${arms[index%4]}" --device "${LM_DEVICE:-cpu}"
+    --seed "$((index/4+1))" --arm "${arms[index%4]}" --device "${LM_DEVICE:-cpu}" "$@"

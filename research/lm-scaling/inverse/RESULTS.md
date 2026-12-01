@@ -1,4 +1,4 @@
-# Clean-gradient inverse results
+# Clean-gradient inverse results at 4,800 updates
 
 All gradients use every training target at the saved endpoint, with dropout disabled. The estimator fits a nonnegative coefficient on the rate-independent curvature penalty. R² is the proportion of the squared full clean-training gradient that coefficient cancels. Reported norm columns are seed means. R² is computed per seed before averaging.
 

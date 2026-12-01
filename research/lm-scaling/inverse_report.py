@@ -48,7 +48,11 @@ def pred_comparison(
     )
 
 
-def run(root: Path, reports: Path) -> None:
+def run(root: Path, reports: Path, extended: bool) -> None:
+    step_final = 9600 if extended else CHECKPOINTS[-1]
+    if extended:
+        root = root / "continuation"
+        reports = reports / "continuation"
     reports.mkdir(parents=True, exist_ok=True)
     fits, comparisons = [], []
     data = clean_dataset("cpu")
@@ -70,11 +74,11 @@ def run(root: Path, reports: Path) -> None:
                         ],
                     )
                 )
-        target = load_model(root / f"{seed}-high" / "4800.pt", "cpu")
+        target = load_model(root / f"{seed}-high" / f"{step_final}.pt", "cpu")
         torch.manual_seed(seed)
         displacement = (parameters64(target) - parameters64(ByteLM(64))).norm().item()
         for arm in ("zero", "replacement"):
-            other = load_model(root / f"{seed}-{arm}" / "4800.pt", "cpu")
+            other = load_model(root / f"{seed}-{arm}" / f"{step_final}.pt", "cpu")
             dist = (parameters64(other) - parameters64(target)).norm().item()
             row = dict(
                 seed=seed,
@@ -94,7 +98,7 @@ def run(root: Path, reports: Path) -> None:
     write_table(reports / "endpoint-fits.csv", fits)
     write_table(reports / "replacement.csv", comparisons)
     rows = [
-        "# Clean-gradient inverse results",
+        f"# Clean-gradient inverse results at {step_final:,} updates",
         "",
         "All gradients use every training target at the saved endpoint, with dropout disabled. The estimator fits a nonnegative coefficient on the rate-independent curvature penalty. R² is the proportion of the squared full clean-training gradient that coefficient cancels. Reported norm columns are seed means. R² is computed per seed before averaging.",
         "",
@@ -102,7 +106,7 @@ def run(root: Path, reports: Path) -> None:
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for arm in RATES:
-        group = [r for r in fits if r["arm"] == arm and r["step"] == CHECKPOINTS[-1]]
+        group = [r for r in fits if r["arm"] == arm and r["step"] == step_final]
         scores = [x["r2"] for x in group]
         cols = [
             arm,
@@ -154,6 +158,7 @@ def run(root: Path, reports: Path) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root", type=Path, default=ROOT)
+    ap.add_argument("--extended", action="store_true")
     ap.add_argument(
         "--reports", type=Path, default=Path(__file__).resolve().parent / "inverse"
     )
