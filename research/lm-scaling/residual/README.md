@@ -17,3 +17,7 @@ The three runs are available from the dedicated research Snakefile. Run from the
 ```bash
 uv run snakemake -s research/lm-scaling/Snakefile -j1 data/generated/lm_scaling/residual/{1,2,3}.json
 ```
+
+## Result
+
+The three matched pairs completed on whartonstat CPU cores (Slurm 177949). The 99,584-parameter residual model had lower test loss in all three pairs after 400 updates. Mean test bits per byte fell from 2.972 to 2.813, with paired improvements of 0.171, 0.153 and 0.154. A positive identity-matching penalty explained at most 0.071% of the held-out squared gradient difference. Two of the three unconstrained fits gave negative coefficients. The shortcut has a measurable effect at this training budget. A simple preference for copying the input fails to explain that effect in this test. Separating easier optimization from implicit regularization requires comparisons at matched training loss and an explicit replacement that reproduces the training effect. [Per-seed measurements](paired-results.csv)
