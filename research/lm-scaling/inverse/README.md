@@ -23,3 +23,7 @@ PYTHONPATH=src uv run python research/lm-scaling/inverse_report.py
 ```
 
 A test disables the dropout operation and compares the reported residual norm to direct differentiation of the full clean regularized objective. Checkpoints are stored under data/generated/lm_scaling/inverse; each fit is computed after loading the saved weights into a fresh model.
+
+## Fixed terminal-rate continuation specified after the primary analysis
+
+At 20% dropout the mean full clean-gradient R² was 0.431 at step 4,000 and 0.802 at step 4,800. Preserve the primary 4,800-step results. Repeat the prefix with the same state initialization and optimization schedule, verify agreement with the saved primary endpoints, then continue all four arms for a further 4,800 updates at the same terminal learning rate. Score all seeds at step 9,600, independent of the observed R², and retrain the replacement using each extended endpoint's fitted coefficient at the same longer budget. This tests sensitivity to optimization duration without selecting checkpoints by fit.

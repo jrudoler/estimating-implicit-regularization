@@ -51,3 +51,5 @@ The residual pilot completed for three seeds. Turning on the identity skips impr
 ## Correction to the scope of the dropout result
 
 The earlier high R² used the change in gradient with dropout switched on as its observed target. Calling that recovery from an endpoint was incorrect. The [clean endpoint protocol](inverse/README.md) withholds the mechanism from the estimator and tests the fitted penalty by explicit replacement. The residual-network study remains a separate architectural question.
+
+The primary clean endpoint comparison for width 64 used 16,384 fixed WikiText training targets. At q=0.2 the fitted candidate explained 80.2% of the squared gradient across three seeds (67.4–87.4%). Ridge explained 0.46%. The fitted explicit replacement improved test BPB to 3.538 from the unregularized baseline of 3.612. Actual dropout gave 3.412. The 4,000-step fit was much weaker, motivating one fixed terminal-rate continuation. [Primary endpoint and replacement measurements](inverse/RESULTS.md)
